@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+:root {
+  --surface-canvas: #f7f6f2;
+  --surface-card: #ffffff;
+  --surface-subtle: #f0efe9;
+  --border-hairline: #e2e0d7;
+  --border-strong: #cbc8bc;
+  --brand-primary: #1b3b36;
+  --brand-primary-hover: #142d29;
+  --brand-tint: #e8efed;
+  --signal-warning: #c86a2b;
+  --signal-warning-bg: #fbf1ea;
+  --signal-danger: #b9382c;
+  --signal-danger-bg: #fbeceb;
+  --signal-success: #1f6e50;
+  --signal-success-bg: #eaf4ef;
+  --signal-neutral: #4f5b58;
+  --signal-neutral-bg: #f0efe9;
+  --text-primary: #18201e;
+  --text-secondary: #5a6562;
+  --text-muted: #76817e;
+}
+
+@theme inline {
+  --color-canvas: var(--surface-canvas);
+  --color-surface: var(--surface-card);
+  --color-subtle: var(--surface-subtle);
+  --color-line: var(--border-hairline);
+  --color-line-strong: var(--border-strong);
+  --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-primary-hover);
+  --color-brand-tint: var(--brand-tint);
+  --color-warn: var(--signal-warning);
+  --color-warn-bg: var(--signal-warning-bg);
+  --color-danger: var(--signal-danger);
+  --color-danger-bg: var(--signal-danger-bg);
+  --color-ok: var(--signal-success);
+  --color-ok-bg: var(--signal-success-bg);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-plus-jakarta), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+html,
+body {
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Native <dialog> scroll containment & backdrop (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(24 32 30 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+dialog.fkman-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  width: min(calc(100vw - 2rem), 640px);
+  max-height: calc(100dvh - 2.5rem);
+  box-shadow: 0 24px 60px -16px rgb(24 32 30 / 0.24), 0 4px 16px -4px rgb(24 32 30 / 0.08);
+}
+
+dialog.fkman-dialog-wide {
+  width: min(calc(100vw - 2rem), 780px);
+}
+
+dialog.fkman-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.fkman-drawer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  width: min(84vw, 290px);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  box-shadow: 0 20px 50px -12px rgb(24 32 30 / 0.28);
+}
+
+dialog.fkman-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Controls & validation after interaction (:user-invalid) */
+.fkman-input,
+.fkman-select,
+.fkman-textarea {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  padding: 0.6rem 0.78rem;
+  font-size: 0.925rem;
+  line-height: 1.4;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.fkman-input:focus-visible,
+.fkman-select:focus-visible,
+.fkman-textarea:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 1px;
+  border-color: var(--brand-primary);
+}
+
+:is(.fkman-input, .fkman-select, .fkman-textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--signal-danger);
+  background-color: #fff9f8;
+}
+
+:is(.fkman-input, .fkman-select, .fkman-textarea):is(:user-invalid, .user-invalid-fallback) + .error-msg {
+  display: flex;
+}
+
+.error-msg {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+  color: var(--signal-danger);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Shared button utilities */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 8px;
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.58rem 1rem;
+  transition: background-color 140ms ease, transform 120ms ease;
+  cursor: pointer;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  padding: 0.54rem 0.95rem;
+  transition: background-color 140ms ease, border-color 140ms ease;
+  cursor: pointer;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+  border-color: #b7b3a5;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 8px;
+  background-color: var(--signal-danger);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.54rem 0.95rem;
+  transition: filter 140ms ease;
+  cursor: pointer;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.fkman-surface {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(24 32 30 / 0.04);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Impressão limpa da Placa de QR Code */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .qr-print-area,
+  .qr-print-area * {
+    visibility: visible;
+  }
+  .qr-print-area {
+    position: fixed;
+    inset: 0;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff !important;
+    padding: 2rem;
+    z-index: 9999;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,17 @@
+FKMAN — Sistema de Gestão de Manutenção Condominial
+Copyright (c) 2026 FKMAN. Todos os direitos reservados.
+
+SOFTWARE PROPRIETÁRIO — USO RESTRITO
+
+Este software, incluindo seu código-fonte, estrutura, banco de dados,
+documentação e ativos associados, é de propriedade exclusiva do titular dos
+direitos autorais e é protegido pelas leis brasileiras de direitos autorais
+(Lei nº 9.610/1998), de software (Lei nº 9.609/1998) e tratados internacionais.
+
+É estritamente proibida a cópia, modificação, redistribuição, engenharia
+reversa, sublicenciamento, venda ou disponibilização a terceiros, total ou
+parcial, sem autorização prévia e expressa por escrito do titular.
+
+Bibliotecas de terceiros utilizadas neste projeto permanecem sob suas
+respectivas licenças permissivas (MIT, Apache-2.0, ISC, BSD), conforme
+registrado no arquivo package.json e em node_modules.
