@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
-import { calcularStatusLaudo, calcularStatusPreventiva } from "@/lib/domain";
+import { calcularStatusEstoque, calcularStatusLaudo, calcularStatusPreventiva } from "@/lib/domain";
 import { handleApiError } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 
@@ -9,7 +9,7 @@ export async function GET() {
   if (!auth.ok) return auth.response;
 
   try {
-    const [condominio, chamadosAbertos, ordensAtivas, laudosRaw, preventivasRaw, ultimosChamados] =
+    const [condominio, chamadosAbertos, ordensAtivas, laudosRaw, preventivasRaw, ultimosChamados, estoqueRaw] =
       await Promise.all([
         prisma.condominio.findFirst(),
         prisma.chamado.count({
@@ -44,6 +44,18 @@ export async function GET() {
             equipamento: { select: { nome: true } },
           },
         }),
+        prisma.itemEstoque.findMany({
+          where: { ativo: true },
+          orderBy: { quantidadeAtual: "asc" },
+          select: {
+            id: true,
+            codigo: true,
+            nome: true,
+            unidadeMedida: true,
+            quantidadeAtual: true,
+            estoqueMinimo: true,
+          },
+        }),
       ]);
 
     const laudos = laudosRaw.map((l) => ({
@@ -55,6 +67,15 @@ export async function GET() {
       ...p,
       ...calcularStatusPreventiva(p.proximaExecucao),
     }));
+
+    const estoqueCritico = estoqueRaw
+      .map((i) => ({
+        ...i,
+        quantidadeAtual: Number(i.quantidadeAtual),
+        estoqueMinimo: Number(i.estoqueMinimo),
+        statusEstoque: calcularStatusEstoque(Number(i.quantidadeAtual), Number(i.estoqueMinimo)),
+      }))
+      .filter((i) => i.statusEstoque !== "NORMAL");
 
     const laudosVencidos = laudos.filter((l) => l.status === "VENCIDO").length;
     const laudosVencendo = laudos.filter((l) => l.status === "VENCENDO").length;
@@ -72,11 +93,13 @@ export async function GET() {
         laudosVencendo,
         preventivasAtrasadas,
         preventivasProximas,
+        itensEstoqueBaixo: estoqueCritico.length,
       },
       laudosCriticos: laudos.filter((l) => l.status !== "VIGENTE").slice(0, 6),
       preventivasPendentes: preventivas.filter((p) => p.status !== "EM_DIA").slice(0, 6),
       ordensPrioritarias: ordensAtivas.slice(0, 6),
       ultimosChamados,
+      estoqueCritico: estoqueCritico.slice(0, 6),
     });
   } catch (error) {
     return handleApiError(error, "Erro ao carregar painel operacional.");

@@ -280,3 +280,108 @@ export const LABEL_TIPO_LAUDO: Record<TipoLaudo, string> = {
   SEGURO_PREDIAL: "Seguro Predial",
   OUTRO: "Outro laudo / certificado",
 };
+
+export type StatusEstoqueCalculado = "ZERADO" | "BAIXO" | "NORMAL";
+
+export function calcularStatusEstoque(
+  quantidadeAtual: number | string,
+  estoqueMinimo: number | string
+): StatusEstoqueCalculado {
+  const qtd = typeof quantidadeAtual === "string" ? Number(quantidadeAtual) : quantidadeAtual;
+  const min = typeof estoqueMinimo === "string" ? Number(estoqueMinimo) : estoqueMinimo;
+  if (!Number.isFinite(qtd) || qtd <= 0) return "ZERADO";
+  if (Number.isFinite(min) && qtd <= min) return "BAIXO";
+  return "NORMAL";
+}
+
+const MESES_PT_BR = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+/**
+ * Converte uma competência YYYY-MM para intervalo UTC correspondente ao mês
+ * civil em America/Sao_Paulo (UTC-3 fixo, sem horário de verão).
+ */
+export function parseCompetenciaMes(mesParam?: string | null): {
+  mesKey: string;
+  inicio: Date;
+  fimExclusivo: Date;
+  rotulo: string;
+} {
+  let ano: number;
+  let mes: number; // 1..12
+
+  if (mesParam && /^\d{4}-\d{2}$/.test(mesParam.trim())) {
+    const [aStr, mStr] = mesParam.trim().split("-");
+    const aNum = Number(aStr);
+    const mNum = Number(mStr);
+    if (aNum >= 2000 && aNum <= 2100 && mNum >= 1 && mNum <= 12) {
+      ano = aNum;
+      mes = mNum;
+    } else {
+      const hojeKey = brDateKeyFormatter.format(new Date());
+      [ano, mes] = hojeKey.split("-").map(Number);
+    }
+  } else {
+    const hojeKey = brDateKeyFormatter.format(new Date());
+    [ano, mes] = hojeKey.split("-").map(Number);
+  }
+
+  const mesKey = `${ano}-${String(mes).padStart(2, "0")}`;
+  // 00:00 BRT = 03:00 UTC
+  const inicio = new Date(Date.UTC(ano, mes - 1, 1, 3, 0, 0));
+  const fimExclusivo = new Date(Date.UTC(ano, mes, 1, 3, 0, 0));
+  const rotulo = `${MESES_PT_BR[mes - 1]}/${ano}`;
+
+  return { mesKey, inicio, fimExclusivo, rotulo };
+}
+
+export function getCompetenciaAtual(): string {
+  return parseCompetenciaMes().mesKey;
+}
+
+export const LABEL_ETAPA_FOTO: Record<"ABERTURA" | "ANTES" | "DURANTE" | "DEPOIS", string> = {
+  ABERTURA: "Abertura",
+  ANTES: "Antes",
+  DURANTE: "Durante",
+  DEPOIS: "Depois",
+};
+
+export const LABEL_TIPO_MOVIMENTACAO: Record<
+  "ENTRADA" | "SAIDA_OS" | "SAIDA_MANUAL" | "AJUSTE",
+  string
+> = {
+  ENTRADA: "Entrada / Compra",
+  SAIDA_OS: "Saída vinculada a OS",
+  SAIDA_MANUAL: "Saída avulsa",
+  AJUSTE: "Ajuste de inventário",
+};
+
+export const LABEL_CANAL_NOTIFICACAO: Record<"EMAIL" | "WHATSAPP", string> = {
+  EMAIL: "E-mail",
+  WHATSAPP: "WhatsApp",
+};
+
+export const LABEL_STATUS_NOTIFICACAO: Record<"ENVIADA" | "SIMULADA" | "FALHA", string> = {
+  ENVIADA: "Enviada",
+  SIMULADA: "Simulada",
+  FALHA: "Falha",
+};
+
+export const LABEL_PROVEDOR_WHATSAPP: Record<string, string> = {
+  WEBHOOK: "Webhook genérico / n8n / Zapier",
+  EVOLUTION_API: "Evolution API",
+  META_CLOUD: "Meta WhatsApp Cloud API",
+};
+

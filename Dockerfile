@@ -35,7 +35,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Instala CLIs fixadas para `prisma migrate deploy` e seed opcional sem depender de symlinks pnpm
 RUN npm install -g prisma@6.19.3 tsx@4.23.16
 
-RUN mkdir -p /app/uploads/laudos && chown -R nextjs:nodejs /app/uploads /app/prisma /app/scripts && chmod +x /app/scripts/docker-entrypoint.sh
+RUN mkdir -p /app/uploads/laudos /app/uploads/fotos && chown -R nextjs:nodejs /app/uploads /app/prisma /app/scripts && chmod +x /app/scripts/docker-entrypoint.sh
 
 USER nextjs
 EXPOSE 3000

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, MapPin, QrCode, Search, Wrench } from "lucide-react";
+import { AlertCircle, Camera, CheckCircle2, MapPin, QrCode, Search, Wrench, X } from "lucide-react";
 import { StatusBadge, toneForPrioridade, toneForStatusChamado, toneForStatusOS } from "@/components/StatusBadge";
 import {
   formatarDataHoraBR,
@@ -59,6 +59,8 @@ function AbrirChamadoContent() {
   const [solicitanteNome, setSolicitanteNome] = useState("");
   const [solicitanteUnidade, setSolicitanteUnidade] = useState("");
   const [solicitanteContato, setSolicitanteContato] = useState("");
+  const [fotos, setFotos] = useState<File[]>([]);
+  const [inputFotoKey, setInputFotoKey] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [erroForm, setErroForm] = useState<string | null>(null);
   const [protocoloGerado, setProtocoloGerado] = useState<string | null>(null);
@@ -101,25 +103,74 @@ function AbrirChamadoContent() {
     [equipamentos, localId]
   );
 
+  const handleFotosChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selecionados = Array.from(e.target.files || []);
+    if (selecionados.length === 0) return;
+
+    setErroForm(null);
+    const permitidos = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const validos: File[] = [];
+
+    for (const file of selecionados) {
+      if (!permitidos.has(file.type)) {
+        setErroForm("Envie apenas imagens JPG, PNG ou WebP.");
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        setErroForm(`A imagem "${file.name}" ultrapassa o limite de 8 MB.`);
+        return;
+      }
+      validos.push(file);
+    }
+
+    const combinados = [...fotos, ...validos].slice(0, 3);
+    if (fotos.length + validos.length > 3) {
+      setErroForm("Você pode anexar no máximo 3 fotos na abertura do chamado.");
+    }
+    setFotos(combinados);
+    setInputFotoKey((k) => k + 1);
+  };
+
+  const removerFoto = (idx: number) => {
+    setFotos((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErroForm(null);
     setEnviando(true);
     try {
-      const res = await fetch("/api/public/chamados", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          titulo,
-          descricao,
-          prioridade,
-          solicitanteNome,
-          solicitanteUnidade,
-          solicitanteContato,
-          localId,
-          equipamentoId,
-        }),
-      });
+      let res: Response;
+      if (fotos.length > 0) {
+        const fd = new FormData();
+        fd.append("titulo", titulo);
+        fd.append("descricao", descricao);
+        fd.append("prioridade", prioridade);
+        fd.append("solicitanteNome", solicitanteNome);
+        if (solicitanteUnidade) fd.append("solicitanteUnidade", solicitanteUnidade);
+        if (solicitanteContato) fd.append("solicitanteContato", solicitanteContato);
+        if (localId) fd.append("localId", localId);
+        if (equipamentoId) fd.append("equipamentoId", equipamentoId);
+        for (const foto of fotos) {
+          fd.append("fotos", foto);
+        }
+        res = await fetch("/api/public/chamados", { method: "POST", body: fd });
+      } else {
+        res = await fetch("/api/public/chamados", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            titulo,
+            descricao,
+            prioridade,
+            solicitanteNome,
+            solicitanteUnidade,
+            solicitanteContato,
+            localId,
+            equipamentoId,
+          }),
+        });
+      }
       const data = await res.json();
       if (!res.ok) {
         setErroForm(data.error || "Não foi possível registrar o chamado.");
@@ -129,6 +180,8 @@ function AbrirChamadoContent() {
       setTitulo("");
       setDescricao("");
       setEquipamentoId("");
+      setFotos([]);
+      setInputFotoKey((k) => k + 1);
     } catch {
       setErroForm("Erro de conexão. Tente novamente em instantes.");
     } finally {
@@ -421,6 +474,62 @@ function AbrirChamadoContent() {
                     onChange={(e) => setSolicitanteContato(e.target.value)}
                     className="fkman-input mt-1.5"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="pub-fotos" className="block text-sm font-medium text-ink">
+                    Fotos do problema (opcional · até 3 imagens)
+                  </label>
+                  <label
+                    htmlFor="pub-fotos"
+                    className={`mt-1.5 flex items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong bg-subtle/40 px-4 py-3 text-sm font-medium text-ink-secondary transition-colors ${
+                      fotos.length >= 3
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer hover:border-brand hover:text-brand"
+                    }`}
+                  >
+                    <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {fotos.length >= 3
+                        ? "Limite de 3 fotos atingido"
+                        : "Selecionar foto da câmera ou galeria"}
+                    </span>
+                  </label>
+                  <input
+                    key={inputFotoKey}
+                    id="pub-fotos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={fotos.length >= 3}
+                    onChange={handleFotosChange}
+                    className="sr-only"
+                  />
+                  <p className="mt-1 text-xs text-ink-muted">
+                    JPG, PNG ou WebP (máx. 8 MB por foto).
+                  </p>
+                  {fotos.length > 0 ? (
+                    <ul className="mt-2 space-y-1.5">
+                      {fotos.map((foto, idx) => (
+                        <li
+                          key={`${foto.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs"
+                        >
+                          <span className="truncate font-medium text-ink">
+                            {foto.name} ({Math.max(1, Math.round(foto.size / 1024))} KB)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removerFoto(idx)}
+                            aria-label={`Remover ${foto.name}`}
+                            className="rounded p-1 text-ink-muted hover:bg-danger-bg hover:text-danger cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
 
                 <button type="submit" disabled={enviando} className="btn-primary w-full py-2.5">

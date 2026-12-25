@@ -135,31 +135,33 @@ model Usuario {
   unidade       String?
   telefone      String?
   ativo         Boolean        @default(true)
-  chamados      Chamado[]      @relation("ChamadoAbertoPor")
-  ordens        OrdemServico[] @relation("OrdemResponsavel")
-  historicosOS  HistoricoOS[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  chamados             Chamado[]             @relation("ChamadoAbertoPor")
+  ordens               OrdemServico[]        @relation("OrdemResponsavel")
+  historicosOS         HistoricoOS[]
+  fotos                FotoEvidencia[]
+  movimentacoesEstoque MovimentacaoEstoque[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 }
 
 model AreaLocal {
-  id          String             @id @default(cuid())
-  nome        String
-  codigo      String             @unique
-  tipo        TipoLocal          @default(AREA_COMUM)
-  qrSlug      String             @unique
-  parentId    String?
-  parent      AreaLocal?         @relation("LocalHierarquia", fields: [parentId], references: [id], onDelete: SetNull)
-  children    AreaLocal[]        @relation("LocalHierarquia")
-  descricao   String?
-  ativo       Boolean            @default(true)
+  id           String             @id @default(cuid())
+  nome         String
+  codigo       String             @unique
+  tipo         TipoLocal          @default(AREA_COMUM)
+  qrSlug       String             @unique
+  parentId     String?
+  parent       AreaLocal?         @relation("LocalHierarquia", fields: [parentId], references: [id], onDelete: SetNull)
+  children     AreaLocal[]        @relation("LocalHierarquia")
+  descricao    String?
+  ativo        Boolean            @default(true)
   equipamentos Equipamento[]
-  chamados    Chamado[]
-  ordens      OrdemServico[]
-  preventivas PlanoPreventivo[]
-  laudos      LaudoCertificado[]
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  chamados     Chamado[]
+  ordens       OrdemServico[]
+  preventivas  PlanoPreventivo[]
+  laudos       LaudoCertificado[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([parentId])
   @@index([tipo])
@@ -195,26 +197,27 @@ model Equipamento {
 }
 
 model Chamado {
-  id                 String        @id @default(cuid())
-  protocolo          String        @unique
+  id                 String          @id @default(cuid())
+  protocolo          String          @unique
   titulo             String
   descricao          String
-  prioridade         Prioridade    @default(MEDIA)
-  status             StatusChamado @default(ABERTO)
-  origem             OrigemChamado @default(QR_CODE)
+  prioridade         Prioridade      @default(MEDIA)
+  status             StatusChamado   @default(ABERTO)
+  origem             OrigemChamado   @default(QR_CODE)
   solicitanteNome    String
   solicitanteUnidade String?
   solicitanteContato String?
   localId            String?
-  local              AreaLocal?    @relation(fields: [localId], references: [id], onDelete: SetNull)
+  local              AreaLocal?      @relation(fields: [localId], references: [id], onDelete: SetNull)
   equipamentoId      String?
-  equipamento        Equipamento?  @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
+  equipamento        Equipamento?    @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
   abertoPorId        String?
-  abertoPor          Usuario?      @relation("ChamadoAbertoPor", fields: [abertoPorId], references: [id], onDelete: SetNull)
+  abertoPor          Usuario?        @relation("ChamadoAbertoPor", fields: [abertoPorId], references: [id], onDelete: SetNull)
   motivoRejeicao     String?
   ordemServico       OrdemServico?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  fotos              FotoEvidencia[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   @@index([status])
   @@index([prioridade])
@@ -222,33 +225,35 @@ model Chamado {
 }
 
 model OrdemServico {
-  id                String            @id @default(cuid())
-  numero            String            @unique
-  titulo            String
-  descricao         String
-  tipo              TipoOS            @default(CORRETIVA)
-  prioridade        Prioridade        @default(MEDIA)
-  status            StatusOS          @default(ABERTA)
-  localId           String?
-  local             AreaLocal?        @relation(fields: [localId], references: [id], onDelete: SetNull)
-  equipamentoId     String?
-  equipamento       Equipamento?      @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
-  chamadoId         String?           @unique
-  chamado           Chamado?          @relation(fields: [chamadoId], references: [id], onDelete: SetNull)
-  planoPreventivoId String?
-  planoPreventivo   PlanoPreventivo?  @relation(fields: [planoPreventivoId], references: [id], onDelete: SetNull)
-  responsavelId     String?
-  responsavel       Usuario?          @relation("OrdemResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
-  fornecedorExterno String?
-  prazoLimite       DateTime?
-  concluidaEm       DateTime?
-  custoEstimado     Decimal?          @db.Decimal(12, 2)
-  custoReal         Decimal?          @db.Decimal(12, 2)
-  relatoExecucao    String?
-  itensChecklist    ItemChecklistOS[]
-  historico         HistoricoOS[]
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                   String                @id @default(cuid())
+  numero               String                @unique
+  titulo               String
+  descricao            String
+  tipo                 TipoOS                @default(CORRETIVA)
+  prioridade           Prioridade            @default(MEDIA)
+  status               StatusOS              @default(ABERTA)
+  localId              String?
+  local                AreaLocal?            @relation(fields: [localId], references: [id], onDelete: SetNull)
+  equipamentoId        String?
+  equipamento          Equipamento?          @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
+  chamadoId            String?               @unique
+  chamado              Chamado?              @relation(fields: [chamadoId], references: [id], onDelete: SetNull)
+  planoPreventivoId    String?
+  planoPreventivo      PlanoPreventivo?      @relation(fields: [planoPreventivoId], references: [id], onDelete: SetNull)
+  responsavelId        String?
+  responsavel          Usuario?              @relation("OrdemResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  fornecedorExterno    String?
+  prazoLimite          DateTime?
+  concluidaEm          DateTime?
+  custoEstimado        Decimal?              @db.Decimal(12, 2)
+  custoReal            Decimal?              @db.Decimal(12, 2)
+  relatoExecucao       String?
+  itensChecklist       ItemChecklistOS[]
+  historico            HistoricoOS[]
+  fotos                FotoEvidencia[]
+  movimentacoesEstoque MovimentacaoEstoque[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@index([status])
   @@index([prioridade])
@@ -332,3 +337,124 @@ model LaudoCertificado {
   @@index([dataValidade])
   @@index([tipo])
 }
+
+enum EtapaFoto {
+  ABERTURA
+  ANTES
+  DURANTE
+  DEPOIS
+}
+
+model FotoEvidencia {
+  id             String        @id @default(cuid())
+  etapa          EtapaFoto     @default(ANTES)
+  legenda        String?
+  arquivoNome    String
+  arquivoCaminho String
+  arquivoMime    String
+  tamanhoBytes   Int
+  chamadoId      String?
+  chamado        Chamado?      @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  ordemServicoId String?
+  ordemServico   OrdemServico? @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  enviadoPorId   String?
+  enviadoPor     Usuario?      @relation(fields: [enviadoPorId], references: [id], onDelete: SetNull)
+  enviadoPorNome String
+  createdAt      DateTime      @default(now())
+
+  @@index([chamadoId])
+  @@index([ordemServicoId])
+}
+
+enum TipoMovimentacaoEstoque {
+  ENTRADA
+  SAIDA_OS
+  SAIDA_MANUAL
+  AJUSTE
+}
+
+model ItemEstoque {
+  id              String                @id @default(cuid())
+  codigo          String                @unique
+  nome            String
+  categoria       CategoriaSistema      @default(AREAS_COMUNS)
+  unidadeMedida   String                @default("un")
+  quantidadeAtual Decimal               @default(0) @db.Decimal(12, 2)
+  estoqueMinimo   Decimal               @default(0) @db.Decimal(12, 2)
+  custoUnitario   Decimal?              @db.Decimal(12, 2)
+  localizacao     String?
+  fornecedorNome  String?
+  ativo           Boolean               @default(true)
+  movimentacoes   MovimentacaoEstoque[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([categoria])
+  @@index([ativo])
+}
+
+model MovimentacaoEstoque {
+  id              String                  @id @default(cuid())
+  itemId          String
+  item            ItemEstoque             @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  tipo            TipoMovimentacaoEstoque
+  quantidade      Decimal                 @db.Decimal(12, 2)
+  saldoApos       Decimal                 @db.Decimal(12, 2)
+  custoTotal      Decimal?                @db.Decimal(12, 2)
+  observacao      String?
+  ordemServicoId  String?
+  ordemServico    OrdemServico?           @relation(fields: [ordemServicoId], references: [id], onDelete: SetNull)
+  responsavelId   String?
+  responsavel     Usuario?                @relation(fields: [responsavelId], references: [id], onDelete: SetNull)
+  responsavelNome String
+  createdAt       DateTime                @default(now())
+
+  @@index([itemId])
+  @@index([ordemServicoId])
+  @@index([createdAt])
+}
+
+enum CanalNotificacao {
+  EMAIL
+  WHATSAPP
+}
+
+enum StatusNotificacao {
+  ENVIADA
+  SIMULADA
+  FALHA
+}
+
+model ConfiguracaoNotificacao {
+  id                       String   @id @default(cuid())
+  emailAtivo               Boolean  @default(false)
+  emailDestinatarios       String?
+  whatsappAtivo            Boolean  @default(false)
+  whatsappProvedor         String   @default("WEBHOOK")
+  whatsappWebhookUrl       String?
+  whatsappApiToken         String?
+  whatsappInstancia        String?
+  whatsappDestinatarios    String?
+  notificarChamadoEmerg    Boolean  @default(true)
+  notificarLaudoVencendo   Boolean  @default(true)
+  notificarPreventivaAtras Boolean  @default(true)
+  notificarEstoqueBaixo    Boolean  @default(true)
+  updatedAt                DateTime @updatedAt
+}
+
+model LogNotificacao {
+  id           String            @id @default(cuid())
+  canal        CanalNotificacao
+  evento       String
+  destinatario String
+  assunto      String
+  mensagem     String
+  status       StatusNotificacao
+  erroDetalhe  String?
+  createdAt    DateTime          @default(now())
+
+  @@index([canal])
+  @@index([status])
+  @@index([createdAt])
+}
+

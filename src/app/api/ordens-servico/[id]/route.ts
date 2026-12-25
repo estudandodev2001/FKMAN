@@ -42,6 +42,25 @@ export async function GET(
         },
         itensChecklist: { orderBy: [{ ordem: "asc" }, { id: "asc" }] },
         historico: { orderBy: { createdAt: "desc" } },
+        fotos: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            etapa: true,
+            legenda: true,
+            arquivoNome: true,
+            arquivoMime: true,
+            tamanhoBytes: true,
+            enviadoPorNome: true,
+            createdAt: true,
+          },
+        },
+        movimentacoesEstoque: {
+          orderBy: { createdAt: "desc" },
+          include: {
+            item: { select: { id: true, codigo: true, nome: true, unidadeMedida: true } },
+          },
+        },
       },
     });
 
@@ -54,6 +73,12 @@ export async function GET(
         ...ordem,
         custoEstimado: serializeDecimal(ordem.custoEstimado),
         custoReal: serializeDecimal(ordem.custoReal),
+        movimentacoesEstoque: ordem.movimentacoesEstoque.map((m) => ({
+          ...m,
+          quantidade: Number(m.quantidade),
+          saldoApos: Number(m.saldoApos),
+          custoTotal: serializeDecimal(m.custoTotal),
+        })),
       },
     });
   } catch (error) {
@@ -193,6 +218,25 @@ export async function PATCH(
           },
           itensChecklist: { orderBy: [{ ordem: "asc" }, { id: "asc" }] },
           historico: { orderBy: { createdAt: "desc" } },
+          fotos: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              etapa: true,
+              legenda: true,
+              arquivoNome: true,
+              arquivoMime: true,
+              tamanhoBytes: true,
+              enviadoPorNome: true,
+              createdAt: true,
+            },
+          },
+          movimentacoesEstoque: {
+            orderBy: { createdAt: "desc" },
+            include: {
+              item: { select: { id: true, codigo: true, nome: true, unidadeMedida: true } },
+            },
+          },
         },
       });
 
@@ -202,6 +246,12 @@ export async function PATCH(
               ...completa,
               custoEstimado: serializeDecimal(completa.custoEstimado),
               custoReal: serializeDecimal(completa.custoReal),
+              movimentacoesEstoque: completa.movimentacoesEstoque.map((m) => ({
+                ...m,
+                quantidade: Number(m.quantidade),
+                saldoApos: Number(m.saldoApos),
+                custoTotal: serializeDecimal(m.custoTotal),
+              })),
             }
           : null,
       };

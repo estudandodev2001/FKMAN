@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { gerarCodigoSequencial } from "@/lib/domain";
 import { handleApiError, readJsonBody } from "@/lib/http";
+import { dispararNotificacaoEvento } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { deleteFotoFileQuietly, saveFotoFile } from "@/lib/uploads";
 import { chamadoPublicoSchema, getFirstZodError } from "@/lib/validators";
 
 export async function GET(request: NextRequest) {
@@ -61,9 +63,41 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
+  const savedPaths: string[] = [];
   try {
-    const body = await readJsonBody(request);
-    const parsed = chamadoPublicoSchema.safeParse(body);
+    const contentType = request.headers.get("content-type") || "";
+    let rawBody: unknown;
+    const filesToSave: File[] = [];
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      rawBody = {
+        titulo: formData.get("titulo"),
+        descricao: formData.get("descricao"),
+        prioridade: formData.get("prioridade") || "MEDIA",
+        solicitanteNome: formData.get("solicitanteNome"),
+        solicitanteUnidade: formData.get("solicitanteUnidade") || undefined,
+        solicitanteContato: formData.get("solicitanteContato") || undefined,
+        localId: formData.get("localId") || undefined,
+        equipamentoId: formData.get("equipamentoId") || undefined,
+      };
+      const entries = formData.getAll("fotos");
+      for (const entry of entries) {
+        if (entry instanceof File && entry.size > 0) {
+          filesToSave.push(entry);
+        }
+      }
+      if (filesToSave.length > 3) {
+        return NextResponse.json(
+          { error: "Envie no máximo 3 fotos na abertura do chamado." },
+          { status: 400 }
+        );
+      }
+    } else {
+      rawBody = await readJsonBody(request);
+    }
+
+    const parsed = chamadoPublicoSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json({ error: getFirstZodError(parsed.error) }, { status: 400 });
     }
@@ -79,6 +113,27 @@ export async function POST(request: Request) {
       const equip = await prisma.equipamento.findUnique({ where: { id: data.equipamentoId } });
       if (!equip) {
         return NextResponse.json({ error: "Equipamento selecionado não encontrado." }, { status: 400 });
+      }
+    }
+
+    const fotosSalvas: Array<{
+      arquivoNome: string;
+      arquivoCaminho: string;
+      arquivoMime: string;
+      tamanhoBytes: number;
+    }> = [];
+
+    for (const file of filesToSave) {
+      try {
+        const stored = await saveFotoFile(file);
+        savedPaths.push(stored.arquivoCaminho);
+        fotosSalvas.push(stored);
+      } catch (err) {
+        for (const p of savedPaths) await deleteFotoFileQuietly(p);
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : "Imagem inválida." },
+          { status: 400 }
+        );
       }
     }
 
@@ -105,6 +160,18 @@ export async function POST(request: Request) {
           solicitanteContato: data.solicitanteContato,
           localId: data.localId,
           equipamentoId: data.equipamentoId,
+          fotos: fotosSalvas.length
+            ? {
+                create: fotosSalvas.map((f) => ({
+                  etapa: "ABERTURA",
+                  arquivoNome: f.arquivoNome,
+                  arquivoCaminho: f.arquivoCaminho,
+                  arquivoMime: f.arquivoMime,
+                  tamanhoBytes: f.tamanhoBytes,
+                  enviadoPorNome: data.solicitanteNome,
+                })),
+              }
+            : undefined,
         },
         select: {
           id: true,
@@ -114,12 +181,22 @@ export async function POST(request: Request) {
           prioridade: true,
           createdAt: true,
           local: { select: { nome: true } },
+          _count: { select: { fotos: true } },
         },
       });
     });
 
+    if (criado.prioridade === "EMERGENCIAL") {
+      await dispararNotificacaoEvento({
+        evento: "CHAMADO_EMERGENCIAL",
+        assunto: `FKMAN — Chamado EMERGENCIAL ${criado.protocolo}`,
+        mensagem: `Novo chamado emergencial aberto via QR Code.\nProtocolo: ${criado.protocolo}\nTítulo: ${criado.titulo}\nLocal: ${criado.local?.nome || "Não informado"}\nSolicitante: ${data.solicitanteNome}${data.solicitanteUnidade ? ` (${data.solicitanteUnidade})` : ""}`,
+      });
+    }
+
     return NextResponse.json({ chamado: criado }, { status: 201 });
   } catch (error) {
+    for (const p of savedPaths) await deleteFotoFileQuietly(p);
     return handleApiError(error, "Não foi possível registrar o chamado.");
   }
 }

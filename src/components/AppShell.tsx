@@ -5,15 +5,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { PapelUsuario } from "@prisma/client";
 import {
+  Bell,
   Building2,
   CalendarCheck2,
   ClipboardList,
   ExternalLink,
-  ShieldCheck,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   QrCode,
+  ShieldCheck,
   Users,
   Wrench,
   X,
@@ -37,6 +40,9 @@ const NAV_ITEMS = [
   { href: "/ordens-servico", label: "Ordens de Serviço", icon: ClipboardList },
   { href: "/preventivas", label: "Preventivas NBR", icon: CalendarCheck2 },
   { href: "/laudos", label: "Laudos e ARTs", icon: ShieldCheck },
+  { href: "/estoque", label: "Almoxarifado", icon: Package },
+  { href: "/relatorios", label: "Relatórios", icon: FileText },
+  { href: "/notificacoes", label: "Notificações", icon: Bell },
   { href: "/locais-ativos", label: "Locais e Ativos", icon: Building2 },
   { href: "/equipe", label: "Equipe e Condomínio", icon: Users },
 ];

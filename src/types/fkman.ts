@@ -72,6 +72,79 @@ export interface EquipamentoDTO {
   _count?: { ordens: number; preventivas: number; laudos: number };
 }
 
+export type EtapaFotoType = "ABERTURA" | "ANTES" | "DURANTE" | "DEPOIS";
+
+export interface FotoEvidenciaDTO {
+  id: string;
+  etapa: EtapaFotoType;
+  legenda: string | null;
+  arquivoNome: string;
+  arquivoMime: string;
+  tamanhoBytes: number;
+  enviadoPorNome: string;
+  createdAt: string;
+}
+
+export interface ItemEstoqueDTO {
+  id: string;
+  codigo: string;
+  nome: string;
+  categoria: CategoriaSistema;
+  unidadeMedida: string;
+  quantidadeAtual: number;
+  estoqueMinimo: number;
+  custoUnitario: number | null;
+  localizacao: string | null;
+  fornecedorNome: string | null;
+  ativo: boolean;
+  statusEstoque: "ZERADO" | "BAIXO" | "NORMAL";
+  _count?: { movimentacoes: number };
+}
+
+export interface MovimentacaoEstoqueDTO {
+  id: string;
+  itemId: string;
+  tipo: "ENTRADA" | "SAIDA_OS" | "SAIDA_MANUAL" | "AJUSTE";
+  quantidade: number;
+  saldoApos: number;
+  custoTotal: number | null;
+  observacao: string | null;
+  ordemServicoId: string | null;
+  responsavelNome: string;
+  createdAt: string;
+  item?: { id: string; codigo: string; nome: string; unidadeMedida: string };
+  ordemServico?: { id: string; numero: string; titulo: string } | null;
+}
+
+export interface ConfigNotificacaoDTO {
+  id: string;
+  emailAtivo: boolean;
+  emailDestinatarios: string | null;
+  whatsappAtivo: boolean;
+  whatsappProvedor: "WEBHOOK" | "EVOLUTION_API" | "META_CLOUD";
+  whatsappWebhookUrl: string | null;
+  whatsappTokenConfigurado: boolean;
+  whatsappInstancia: string | null;
+  whatsappDestinatarios: string | null;
+  notificarChamadoEmerg: boolean;
+  notificarLaudoVencendo: boolean;
+  notificarPreventivaAtras: boolean;
+  notificarEstoqueBaixo: boolean;
+  updatedAt: string;
+}
+
+export interface LogNotificacaoDTO {
+  id: string;
+  canal: "EMAIL" | "WHATSAPP";
+  evento: string;
+  destinatario: string;
+  assunto: string;
+  mensagem: string;
+  status: "ENVIADA" | "SIMULADA" | "FALHA";
+  erroDetalhe: string | null;
+  createdAt: string;
+}
+
 export interface ChamadoDTO {
   id: string;
   protocolo: string;
@@ -89,6 +162,8 @@ export interface ChamadoDTO {
   local: { id: string; nome: string; codigo?: string } | null;
   equipamento: { id: string; nome: string; codigo?: string } | null;
   ordemServico: { id: string; numero: string; status: StatusOS } | null;
+  fotos?: FotoEvidenciaDTO[];
+  _count?: { fotos: number };
   createdAt: string;
   updatedAt: string;
 }
@@ -144,6 +219,8 @@ export interface OrdemServicoDTO {
   } | null;
   itensChecklist: ItemChecklistDTO[];
   historico?: HistoricoOSDTO[];
+  fotos?: FotoEvidenciaDTO[];
+  movimentacoesEstoque?: MovimentacaoEstoqueDTO[];
   createdAt: string;
   updatedAt: string;
 }

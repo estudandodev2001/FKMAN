@@ -219,3 +219,61 @@ export const condominioUpdateSchema = z.object({
 export function getFirstZodError(error: z.ZodError): string {
   return error.issues[0]?.message || "Dados inválidos.";
 }
+
+export const itemEstoqueCreateSchema = z.object({
+  codigo: z.string().trim().min(2, "Informe o código do item.").max(32),
+  nome: z.string().trim().min(2, "Informe o nome do material.").max(140),
+  categoria: z
+    .enum([
+      "ELEVADORES",
+      "HIDRAULICA_BOMBAS",
+      "ELETRICA_GERADOR",
+      "INCENDIO_AVCB",
+      "SPDA",
+      "CLIMATIZACAO_PMOC",
+      "PISCINA_LAZER",
+      "SEGURANCA_ACESSO",
+      "ESTRUTURAL_FACHADA",
+      "AREAS_COMUNS",
+    ])
+    .default("AREAS_COMUNS"),
+  unidadeMedida: z.string().trim().min(1).max(20).default("un"),
+  quantidadeAtual: z.coerce.number().min(0, "Quantidade inicial não pode ser negativa.").max(999_999).default(0),
+  estoqueMinimo: z.coerce.number().min(0, "Estoque mínimo não pode ser negativo.").max(999_999).default(0),
+  custoUnitario: emptyToUndefined(z.coerce.number().min(0).max(9_999_999)),
+  localizacao: emptyToUndefined(z.string().trim().max(100)),
+  fornecedorNome: emptyToUndefined(z.string().trim().max(140)),
+  ativo: z.boolean().default(true),
+});
+
+export const itemEstoqueUpdateSchema = itemEstoqueCreateSchema.partial();
+
+export const movimentacaoEstoqueSchema = z.object({
+  tipo: z.enum(["ENTRADA", "SAIDA_OS", "SAIDA_MANUAL", "AJUSTE"]),
+  quantidade: z.coerce.number().min(0, "Informe uma quantidade válida.").max(999_999),
+  custoTotal: emptyToUndefined(z.coerce.number().min(0).max(9_999_999)),
+  observacao: emptyToUndefined(z.string().trim().max(400)),
+  ordemServicoId: emptyToUndefined(z.string().trim().min(1)),
+  somarNoCustoOS: z.boolean().default(false),
+});
+
+export const configNotificacaoUpdateSchema = z.object({
+  emailAtivo: z.boolean().optional(),
+  emailDestinatarios: z.preprocess((v) => (v === "" ? null : v), z.string().trim().max(500).nullable().optional()),
+  whatsappAtivo: z.boolean().optional(),
+  whatsappProvedor: z.enum(["WEBHOOK", "EVOLUTION_API", "META_CLOUD"]).optional(),
+  whatsappWebhookUrl: z.preprocess((v) => (v === "" ? null : v), z.string().trim().max(500).nullable().optional()),
+  whatsappApiToken: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().max(500).nullable().optional()),
+  limparWhatsappToken: z.boolean().optional(),
+  whatsappInstancia: z.preprocess((v) => (v === "" ? null : v), z.string().trim().max(120).nullable().optional()),
+  whatsappDestinatarios: z.preprocess((v) => (v === "" ? null : v), z.string().trim().max(500).nullable().optional()),
+  notificarChamadoEmerg: z.boolean().optional(),
+  notificarLaudoVencendo: z.boolean().optional(),
+  notificarPreventivaAtras: z.boolean().optional(),
+  notificarEstoqueBaixo: z.boolean().optional(),
+});
+
+export const testeNotificacaoSchema = z.object({
+  canal: z.enum(["EMAIL", "WHATSAPP"]),
+});
+

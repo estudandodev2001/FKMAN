@@ -3,6 +3,7 @@ import type { Prisma, Prioridade, StatusChamado } from "@prisma/client";
 import { requireRoles, requireSession } from "@/lib/auth";
 import { gerarCodigoSequencial } from "@/lib/domain";
 import { handleApiError, readJsonBody } from "@/lib/http";
+import { dispararNotificacaoEvento } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { chamadoInternoSchema, getFirstZodError } from "@/lib/validators";
 
@@ -34,6 +35,20 @@ export async function GET(request: NextRequest) {
         local: { select: { id: true, nome: true, codigo: true } },
         equipamento: { select: { id: true, nome: true, codigo: true } },
         ordemServico: { select: { id: true, numero: true, status: true } },
+        fotos: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            etapa: true,
+            legenda: true,
+            arquivoNome: true,
+            arquivoMime: true,
+            tamanhoBytes: true,
+            enviadoPorNome: true,
+            createdAt: true,
+          },
+        },
+        _count: { select: { fotos: true } },
       },
     });
 
@@ -85,9 +100,18 @@ export async function POST(request: Request) {
           local: { select: { id: true, nome: true, codigo: true } },
           equipamento: { select: { id: true, nome: true, codigo: true } },
           ordemServico: { select: { id: true, numero: true, status: true } },
+          _count: { select: { fotos: true } },
         },
       });
     });
+
+    if (criado.prioridade === "EMERGENCIAL") {
+      await dispararNotificacaoEvento({
+        evento: "CHAMADO_EMERGENCIAL",
+        assunto: `FKMAN — Chamado EMERGENCIAL ${criado.protocolo}`,
+        mensagem: `Novo chamado emergencial registrado.\nProtocolo: ${criado.protocolo}\nTítulo: ${criado.titulo}\nLocal: ${criado.local?.nome || "Não informado"}\nSolicitante: ${criado.solicitanteNome}`,
+      });
+    }
 
     return NextResponse.json({ chamado: criado }, { status: 201 });
   } catch (error) {

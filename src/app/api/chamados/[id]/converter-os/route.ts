@@ -80,6 +80,11 @@ export async function POST(
         },
       });
 
+      await tx.fotoEvidencia.updateMany({
+        where: { chamadoId: chamado.id },
+        data: { ordemServicoId: ordemServico.id },
+      });
+
       await tx.chamado.update({
         where: { id: chamado.id },
         data: { status: "CONVERTIDO_OS" },

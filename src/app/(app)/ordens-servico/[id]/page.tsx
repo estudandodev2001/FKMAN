@@ -1,19 +1,40 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, CheckCircle2, History, Save } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  History,
+  Package,
+  Plus,
+  Save,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { ModalDialog } from "@/components/ModalDialog";
 import { StatusBadge, toneForPrioridade, toneForStatusOS } from "@/components/StatusBadge";
 import {
   formatarDataBR,
   formatarDataHoraBR,
   formatarMoedaBRL,
+  LABEL_ETAPA_FOTO,
   LABEL_PRIORIDADE,
   LABEL_STATUS_OS,
+  LABEL_TIPO_MOVIMENTACAO,
   LABEL_TIPO_OS,
   toInputDateString,
 } from "@/lib/domain";
-import type { OrdemServicoDTO, UsuarioDTO } from "@/types/fkman";
+import type {
+  EtapaFotoType,
+  FotoEvidenciaDTO,
+  ItemEstoqueDTO,
+  OrdemServicoDTO,
+  UsuarioDTO,
+} from "@/types/fkman";
 
 export default function OrdemServicoDetalhePage({
   params,
@@ -39,6 +60,26 @@ export default function OrdemServicoDetalhePage({
     custoReal: "",
     relatoExecucao: "",
     comentarioHistorico: "",
+  });
+
+  // Fotos de evidência
+  const [etapaFoto, setEtapaFoto] = useState<EtapaFotoType>("ANTES");
+  const [legendaFoto, setLegendaFoto] = useState("");
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
+  const [inputFotoKey, setInputFotoKey] = useState(0);
+  const [fotoZoom, setFotoZoom] = useState<FotoEvidenciaDTO | null>(null);
+
+  // Materiais do almoxarifado
+  const [modalMaterialAberto, setModalMaterialAberto] = useState(false);
+  const [itensEstoque, setItensEstoque] = useState<ItemEstoqueDTO[]>([]);
+  const [carregandoEstoque, setCarregandoEstoque] = useState(false);
+  const [salvandoMaterial, setSalvandoMaterial] = useState(false);
+  const [erroMaterial, setErroMaterial] = useState<string | null>(null);
+  const [formMaterial, setFormMaterial] = useState({
+    itemId: "",
+    quantidade: "1",
+    observacao: "",
+    somarNoCustoOS: true,
   });
 
   const podeEditar = papel === "SINDICO" || papel === "ZELADOR" || papel === "MANUTENCISTA";
@@ -128,6 +169,103 @@ export default function OrdemServicoDetalhePage({
       return;
     }
     carregar();
+  };
+
+  const handleUploadFoto = async (file: File | undefined) => {
+    if (!file) return;
+    setErro(null);
+    setFeedback(null);
+    setEnviandoFoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("etapa", etapaFoto);
+      if (legendaFoto.trim()) fd.append("legenda", legendaFoto.trim());
+      const res = await fetch(`/api/ordens-servico/${id}/fotos`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível enviar a foto.");
+      setLegendaFoto("");
+      setInputFotoKey((k) => k + 1);
+      setFeedback("Foto anexada à OS com sucesso.");
+      await carregar();
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao anexar foto.");
+    } finally {
+      setEnviandoFoto(false);
+    }
+  };
+
+  const handleExcluirFoto = async (fotoId: string) => {
+    setErro(null);
+    setFeedback(null);
+    const res = await fetch(`/api/fotos/${fotoId}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) {
+      setErro(data.error || "Não foi possível remover a foto.");
+      return;
+    }
+    if (fotoZoom?.id === fotoId) setFotoZoom(null);
+    setFeedback("Foto removida.");
+    await carregar();
+  };
+
+  const abrirModalMaterial = async () => {
+    setErroMaterial(null);
+    setModalMaterialAberto(true);
+    setCarregandoEstoque(true);
+    try {
+      const res = await fetch("/api/estoque");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar almoxarifado.");
+      const ativos = (data.itens || []).filter((i: ItemEstoqueDTO) => i.ativo);
+      setItensEstoque(ativos);
+      setFormMaterial({
+        itemId: ativos[0]?.id || "",
+        quantidade: "1",
+        observacao: "",
+        somarNoCustoOS: true,
+      });
+    } catch (err) {
+      setErroMaterial(err instanceof Error ? err.message : "Erro ao listar materiais.");
+    } finally {
+      setCarregandoEstoque(false);
+    }
+  };
+
+  const handleBaixarMaterial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formMaterial.itemId) {
+      setErroMaterial("Selecione um material.");
+      return;
+    }
+    setSalvandoMaterial(true);
+    setErroMaterial(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/estoque/${formMaterial.itemId}/movimentacoes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tipo: "SAIDA_OS",
+          quantidade: Number(formMaterial.quantidade),
+          observacao: formMaterial.observacao.trim() || undefined,
+          ordemServicoId: id,
+          somarNoCustoOS: formMaterial.somarNoCustoOS,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível registrar a baixa.");
+      setModalMaterialAberto(false);
+      setFeedback("Material baixado do almoxarifado e vinculado à OS.");
+      await carregar();
+    } catch (err) {
+      setErroMaterial(err instanceof Error ? err.message : "Erro ao registrar saída de material.");
+    } finally {
+      setSalvandoMaterial(false);
+    }
   };
 
   if (loading) {
@@ -238,6 +376,208 @@ export default function OrdemServicoDetalhePage({
                   </li>
                 ))}
               </ul>
+            )}
+          </section>
+
+          {/* Evidências fotográficas */}
+          <section className="fkman-surface p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
+                <h2 className="font-display text-base font-semibold text-ink">
+                  Evidências fotográficas
+                </h2>
+              </div>
+              <span className="font-mono text-xs font-semibold text-ink-secondary tabular-nums">
+                {(ordem.fotos || []).length} foto(s)
+              </span>
+            </div>
+
+            {podeEditar ? (
+              <div className="mt-4 grid gap-3 rounded-lg border border-line bg-subtle/40 p-3.5 sm:grid-cols-[140px_1fr_auto] sm:items-end">
+                <div>
+                  <label htmlFor="os-foto-etapa" className="block text-xs font-medium text-ink">
+                    Etapa
+                  </label>
+                  <select
+                    id="os-foto-etapa"
+                    value={etapaFoto}
+                    onChange={(e) => setEtapaFoto(e.target.value as EtapaFotoType)}
+                    className="fkman-select mt-1 text-xs"
+                  >
+                    <option value="ANTES">Antes</option>
+                    <option value="DURANTE">Durante</option>
+                    <option value="DEPOIS">Depois</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="os-foto-legenda" className="block text-xs font-medium text-ink">
+                    Legenda (opcional)
+                  </label>
+                  <input
+                    id="os-foto-legenda"
+                    type="text"
+                    maxLength={180}
+                    placeholder="Ex.: Registro após vedação da flange"
+                    value={legendaFoto}
+                    onChange={(e) => setLegendaFoto(e.target.value)}
+                    className="fkman-input mt-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="os-foto-arquivo"
+                    className={`btn-secondary cursor-pointer whitespace-nowrap px-3 py-2 text-xs ${
+                      enviandoFoto ? "opacity-60 pointer-events-none" : ""
+                    }`}
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    {enviandoFoto ? "Enviando..." : "Anexar foto"}
+                  </label>
+                  <input
+                    key={inputFotoKey}
+                    id="os-foto-arquivo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={enviandoFoto}
+                    onChange={(e) => void handleUploadFoto(e.target.files?.[0])}
+                    className="sr-only"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {(ordem.fotos || []).length === 0 ? (
+              <p className="py-5 text-sm text-ink-secondary">
+                Nenhuma foto registrada para esta OS até o momento.
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                {(ordem.fotos || []).map((foto) => (
+                  <figure
+                    key={foto.id}
+                    className="overflow-hidden rounded-lg border border-line bg-surface"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setFotoZoom(foto)}
+                      className="relative block aspect-video w-full overflow-hidden bg-subtle cursor-zoom-in"
+                      aria-label={`Ampliar foto ${foto.legenda || foto.arquivoNome}`}
+                    >
+                      <Image
+                        src={`/api/fotos/${foto.id}`}
+                        alt={foto.legenda || foto.arquivoNome}
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 100vw, 240px"
+                        className="object-cover"
+                      />
+                    </button>
+                    <figcaption className="space-y-1.5 p-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusBadge
+                          tone={
+                            foto.etapa === "DEPOIS"
+                              ? "success"
+                              : foto.etapa === "DURANTE"
+                                ? "warning"
+                                : "brand"
+                          }
+                        >
+                          {LABEL_ETAPA_FOTO[foto.etapa]}
+                        </StatusBadge>
+                        {podeEditar ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleExcluirFoto(foto.id)}
+                            aria-label={`Excluir foto ${foto.arquivoNome}`}
+                            className="rounded p-1 text-ink-muted hover:bg-danger-bg hover:text-danger cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                      <p className="truncate font-medium text-ink">
+                        {foto.legenda || foto.arquivoNome}
+                      </p>
+                      <p className="truncate text-[11px] text-ink-muted">
+                        {foto.enviadoPorNome} · {formatarDataHoraBR(foto.createdAt)}
+                      </p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Materiais utilizados (Almoxarifado) */}
+          <section className="fkman-surface p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div className="flex items-center gap-2">
+                <Package className="h-4 w-4 text-brand" aria-hidden="true" />
+                <h2 className="font-display text-base font-semibold text-ink">
+                  Materiais utilizados (Almoxarifado)
+                </h2>
+              </div>
+              {podeEditar ? (
+                <button
+                  type="button"
+                  onClick={() => void abrirModalMaterial()}
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Baixar material do estoque
+                </button>
+              ) : null}
+            </div>
+
+            {(ordem.movimentacoesEstoque || []).length === 0 ? (
+              <p className="py-5 text-sm text-ink-secondary">
+                Nenhum material do almoxarifado foi baixado para esta OS.
+              </p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                  <thead className="border-b border-line text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
+                    <tr>
+                      <th className="py-2 pr-3">Material</th>
+                      <th className="py-2 pr-3">Tipo</th>
+                      <th className="py-2 pr-3">Qtd.</th>
+                      <th className="py-2 pr-3">Custo</th>
+                      <th className="py-2">Registro</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {(ordem.movimentacoesEstoque || []).map((mov) => (
+                      <tr key={mov.id}>
+                        <td className="py-2.5 pr-3">
+                          <p className="font-medium text-ink">
+                            {mov.item?.nome || "Item do estoque"}
+                          </p>
+                          <p className="font-mono text-[11px] text-ink-muted">
+                            {mov.item?.codigo || "—"}
+                          </p>
+                        </td>
+                        <td className="py-2.5 pr-3 text-ink-secondary">
+                          {LABEL_TIPO_MOVIMENTACAO[mov.tipo]}
+                        </td>
+                        <td className="py-2.5 pr-3 font-medium tabular-nums text-ink">
+                          {mov.quantidade} {mov.item?.unidadeMedida || ""}
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums text-ink">
+                          {formatarMoedaBRL(mov.custoTotal)}
+                        </td>
+                        <td className="py-2.5 text-ink-secondary">
+                          <p>{mov.responsavelNome}</p>
+                          <p className="text-[11px] text-ink-muted">
+                            {formatarDataHoraBR(mov.createdAt)}
+                          </p>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
@@ -485,6 +825,176 @@ export default function OrdemServicoDetalhePage({
           </section>
         </div>
       </div>
+
+      {/* Modal Lightbox Foto */}
+      <ModalDialog
+        open={Boolean(fotoZoom)}
+        onClose={() => setFotoZoom(null)}
+        title={fotoZoom ? `${LABEL_ETAPA_FOTO[fotoZoom.etapa]} — ${fotoZoom.arquivoNome}` : "Foto"}
+        subtitle={
+          fotoZoom
+            ? `${fotoZoom.legenda ? `${fotoZoom.legenda} · ` : ""}Enviada por ${fotoZoom.enviadoPorNome} em ${formatarDataHoraBR(fotoZoom.createdAt)}`
+            : undefined
+        }
+      >
+        {fotoZoom ? (
+          <div className="space-y-4">
+            <div className="relative h-[55vh] w-full overflow-hidden rounded-lg bg-subtle">
+              <Image
+                src={`/api/fotos/${fotoZoom.id}`}
+                alt={fotoZoom.legenda || fotoZoom.arquivoNome}
+                fill
+                unoptimized
+                sizes="(max-width: 768px) 95vw, 720px"
+                className="object-contain"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+              <a
+                href={`/api/fotos/${fotoZoom.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-semibold text-brand hover:underline"
+              >
+                Abrir arquivo original
+              </a>
+              <div className="flex gap-2">
+                {podeEditar ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleExcluirFoto(fotoZoom.id)}
+                    className="btn-secondary text-danger"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    Excluir
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setFotoZoom(null)}
+                  className="btn-primary"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </ModalDialog>
+
+      {/* Modal Baixar Material do Estoque */}
+      <ModalDialog
+        open={modalMaterialAberto}
+        onClose={() => setModalMaterialAberto(false)}
+        title="Baixar material do almoxarifado"
+        subtitle={`Vincular consumo diretamente à ${ordem.numero}`}
+      >
+        <form onSubmit={handleBaixarMaterial} className="space-y-4">
+          {erroMaterial ? (
+            <div role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-xs text-danger">
+              {erroMaterial}
+            </div>
+          ) : null}
+
+          {carregandoEstoque ? (
+            <p className="py-4 text-center text-sm text-ink-secondary">
+              Carregando itens do almoxarifado...
+            </p>
+          ) : itensEstoque.length === 0 ? (
+            <p className="py-4 text-center text-sm text-ink-secondary">
+              Nenhum item ativo cadastrado no almoxarifado.
+            </p>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="mat-item" className="block text-sm font-medium text-ink">
+                  Material *
+                </label>
+                <select
+                  id="mat-item"
+                  required
+                  value={formMaterial.itemId}
+                  onChange={(e) => setFormMaterial({ ...formMaterial, itemId: e.target.value })}
+                  className="fkman-select mt-1"
+                >
+                  {itensEstoque.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.codigo} — {item.nome} (saldo: {item.quantidadeAtual} {item.unidadeMedida}
+                      {item.custoUnitario !== null ? ` · ${formatarMoedaBRL(item.custoUnitario)}` : ""})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="mat-qtd" className="block text-sm font-medium text-ink">
+                  Quantidade utilizada *
+                </label>
+                <input
+                  id="mat-qtd"
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  value={formMaterial.quantidade}
+                  onChange={(e) =>
+                    setFormMaterial({ ...formMaterial, quantidade: e.target.value })
+                  }
+                  className="fkman-input mt-1"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="mat-obs" className="block text-sm font-medium text-ink">
+                  Observação (opcional)
+                </label>
+                <input
+                  id="mat-obs"
+                  type="text"
+                  maxLength={400}
+                  placeholder="Ex.: Substituição de peça desgastada"
+                  value={formMaterial.observacao}
+                  onChange={(e) =>
+                    setFormMaterial({ ...formMaterial, observacao: e.target.value })
+                  }
+                  className="fkman-input mt-1"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 text-sm text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formMaterial.somarNoCustoOS}
+                  onChange={(e) =>
+                    setFormMaterial({ ...formMaterial, somarNoCustoOS: e.target.checked })
+                  }
+                  className="mt-0.5 h-4 w-4 accent-brand"
+                />
+                <span>
+                  Somar custo estimado deste material ao <strong>Custo Real</strong> da OS
+                </span>
+              </label>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2.5 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={() => setModalMaterialAberto(false)}
+              className="btn-secondary"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={salvandoMaterial || carregandoEstoque || itensEstoque.length === 0}
+              className="btn-primary"
+            >
+              {salvandoMaterial ? "Registrando..." : "Registrar saída"}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 }

@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRightCircle, Plus, QrCode, Search } from "lucide-react";
+import { ArrowRightCircle, Camera, Plus, QrCode, Search, Trash2, Upload } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
 import { StatusBadge, toneForPrioridade, toneForStatusChamado } from "@/components/StatusBadge";
 import {
   formatarDataHoraBR,
+  LABEL_ETAPA_FOTO,
   LABEL_ORIGEM_CHAMADO,
   LABEL_PRIORIDADE,
   LABEL_STATUS_CHAMADO,
@@ -54,7 +56,17 @@ export default function ChamadosPage() {
   });
   const [salvando, setSalvando] = useState(false);
 
+  // Modal de fotos do chamado
+  const [chamadoFotosId, setChamadoFotosId] = useState<string | null>(null);
+  const [legendaFoto, setLegendaFoto] = useState("");
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
+  const [fotoErro, setFotoErro] = useState<string | null>(null);
+  const [inputFotoKey, setInputFotoKey] = useState(0);
+
   const podeTriar = papel === "SINDICO" || papel === "ZELADOR";
+  const chamadoFotos = chamadoFotosId
+    ? chamados.find((item) => item.id === chamadoFotosId) || null
+    : null;
 
   const carregar = useCallback(async () => {
     try {
@@ -103,6 +115,42 @@ export default function ChamadosPage() {
       active = false;
     };
   }, [carregar]);
+
+  const handleUploadFoto = async (file: File | undefined) => {
+    if (!chamadoFotosId || !file) return;
+    setFotoErro(null);
+    setEnviandoFoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      if (legendaFoto.trim()) fd.append("legenda", legendaFoto.trim());
+      const res = await fetch(`/api/chamados/${chamadoFotosId}/fotos`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível enviar a foto.");
+      setLegendaFoto("");
+      setInputFotoKey((k) => k + 1);
+      await carregar();
+    } catch (err) {
+      setFotoErro(err instanceof Error ? err.message : "Erro ao enviar foto.");
+    } finally {
+      setEnviandoFoto(false);
+    }
+  };
+
+  const handleExcluirFoto = async (fotoId: string) => {
+    setFotoErro(null);
+    try {
+      const res = await fetch(`/api/fotos/${fotoId}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível remover a foto.");
+      await carregar();
+    } catch (err) {
+      setFotoErro(err instanceof Error ? err.message : "Erro ao excluir foto.");
+    }
+  };
 
   const handleCriar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -324,43 +372,55 @@ export default function ChamadosPage() {
                       ) : null}
                     </td>
                     <td className="px-4 py-3.5 align-top text-right">
-                      {podeTriar && !c.ordemServico && c.status !== "CONCLUIDO" && c.status !== "REJEITADO" ? (
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          {c.status === "ABERTO" ? (
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFotoErro(null);
+                            setChamadoFotosId(c.id);
+                          }}
+                          className="btn-secondary px-2.5 py-1.5 text-xs tabular-nums"
+                          aria-label={`Fotos do chamado ${c.protocolo}`}
+                        >
+                          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                          {c._count?.fotos ?? c.fotos?.length ?? 0}
+                        </button>
+                        {podeTriar && !c.ordemServico && c.status !== "CONCLUIDO" && c.status !== "REJEITADO" ? (
+                          <>
+                            {c.status === "ABERTO" ? (
+                              <button
+                                type="button"
+                                onClick={() => handleAtualizarStatus(c.id, "EM_TRIAGEM")}
+                                className="btn-secondary px-2.5 py-1.5 text-xs"
+                              >
+                                Triagem
+                              </button>
+                            ) : null}
                             <button
                               type="button"
-                              onClick={() => handleAtualizarStatus(c.id, "EM_TRIAGEM")}
-                              className="btn-secondary px-2.5 py-1.5 text-xs"
+                              onClick={() => abrirModalConverter(c)}
+                              className="btn-primary px-2.5 py-1.5 text-xs"
                             >
-                              Triagem
+                              <ArrowRightCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              Converter em OS
                             </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => abrirModalConverter(c)}
-                            className="btn-primary px-2.5 py-1.5 text-xs"
+                            <button
+                              type="button"
+                              onClick={() => handleAtualizarStatus(c.id, "REJEITADO")}
+                              className="btn-secondary px-2.5 py-1.5 text-xs text-danger"
+                            >
+                              Rejeitar
+                            </button>
+                          </>
+                        ) : c.ordemServico ? (
+                          <Link
+                            href={`/ordens-servico/${c.ordemServico.id}`}
+                            className="btn-secondary px-2.5 py-1.5 text-xs"
                           >
-                            <ArrowRightCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Converter em OS
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAtualizarStatus(c.id, "REJEITADO")}
-                            className="btn-secondary px-2.5 py-1.5 text-xs text-danger"
-                          >
-                            Rejeitar
-                          </button>
-                        </div>
-                      ) : c.ordemServico ? (
-                        <Link
-                          href={`/ordens-servico/${c.ordemServico.id}`}
-                          className="btn-secondary px-2.5 py-1.5 text-xs"
-                        >
-                          Abrir OS
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-ink-muted">—</span>
-                      )}
+                            Abrir OS
+                          </Link>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -650,6 +710,128 @@ export default function ChamadosPage() {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      {/* Modal Fotos do Chamado */}
+      <ModalDialog
+        open={Boolean(chamadoFotos)}
+        onClose={() => {
+          setChamadoFotosId(null);
+          setFotoErro(null);
+        }}
+        title="Fotos do chamado"
+        subtitle={
+          chamadoFotos ? `${chamadoFotos.protocolo} — ${chamadoFotos.titulo}` : undefined
+        }
+      >
+        {chamadoFotos ? (
+          <div className="space-y-4">
+            {fotoErro ? (
+              <div role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-xs text-danger">
+                {fotoErro}
+              </div>
+            ) : null}
+
+            {papel !== "CONSELHO" ? (
+              <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-line bg-subtle/40 p-3">
+                <div className="flex-1 min-w-[180px]">
+                  <label htmlFor="ch-foto-legenda" className="block text-xs font-medium text-ink">
+                    Legenda (opcional)
+                  </label>
+                  <input
+                    id="ch-foto-legenda"
+                    type="text"
+                    maxLength={180}
+                    placeholder="Ex.: Detalhe do vazamento sob a pia"
+                    value={legendaFoto}
+                    onChange={(e) => setLegendaFoto(e.target.value)}
+                    className="fkman-input mt-1 text-xs"
+                  />
+                </div>
+                <label
+                  htmlFor="ch-foto-arquivo"
+                  className={`btn-secondary cursor-pointer whitespace-nowrap px-3 py-2 text-xs ${
+                    enviandoFoto ? "pointer-events-none opacity-60" : ""
+                  }`}
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  {enviandoFoto ? "Enviando..." : "Enviar foto"}
+                </label>
+                <input
+                  key={inputFotoKey}
+                  id="ch-foto-arquivo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={enviandoFoto}
+                  onChange={(e) => void handleUploadFoto(e.target.files?.[0])}
+                  className="sr-only"
+                />
+              </div>
+            ) : null}
+
+            {(chamadoFotos.fotos || []).length === 0 ? (
+              <p className="py-6 text-center text-sm text-ink-secondary">
+                Nenhuma foto anexada a este chamado.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(chamadoFotos.fotos || []).map((foto) => (
+                  <figure
+                    key={foto.id}
+                    className="overflow-hidden rounded-lg border border-line bg-surface"
+                  >
+                    <a
+                      href={`/api/fotos/${foto.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="relative block aspect-video w-full overflow-hidden bg-subtle"
+                    >
+                      <Image
+                        src={`/api/fotos/${foto.id}`}
+                        alt={foto.legenda || foto.arquivoNome}
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 100vw, 260px"
+                        className="object-cover"
+                      />
+                    </a>
+                    <figcaption className="space-y-1 p-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusBadge tone="brand">{LABEL_ETAPA_FOTO[foto.etapa]}</StatusBadge>
+                        {podeTriar ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleExcluirFoto(foto.id)}
+                            aria-label={`Excluir foto ${foto.arquivoNome}`}
+                            className="rounded p-1 text-ink-muted hover:bg-danger-bg hover:text-danger cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                      <p className="truncate font-medium text-ink">
+                        {foto.legenda || foto.arquivoNome}
+                      </p>
+                      <p className="truncate text-[11px] text-ink-muted">
+                        {foto.enviadoPorNome} · {formatarDataHoraBR(foto.createdAt)}
+                      </p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={() => setChamadoFotosId(null)}
+                className="btn-secondary"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        ) : null}
       </ModalDialog>
     </div>
   );

@@ -7,6 +7,8 @@ import {
   ArrowRight,
   CalendarCheck2,
   ClipboardList,
+  FileText,
+  Package,
   QrCode,
   ShieldAlert,
 } from "lucide-react";
@@ -27,6 +29,16 @@ import {
 } from "@/lib/domain";
 import type { ChamadoDTO, CondominioDTO, LaudoDTO, OrdemServicoDTO, PreventivaDTO } from "@/types/fkman";
 
+interface DashboardEstoqueItem {
+  id: string;
+  codigo: string;
+  nome: string;
+  unidadeMedida: string;
+  quantidadeAtual: number;
+  estoqueMinimo: number;
+  statusEstoque: "ZERADO" | "BAIXO" | "NORMAL";
+}
+
 interface DashboardData {
   condominio: CondominioDTO | null;
   kpis: {
@@ -37,11 +49,13 @@ interface DashboardData {
     laudosVencendo: number;
     preventivasAtrasadas: number;
     preventivasProximas: number;
+    itensEstoqueBaixo: number;
   };
   laudosCriticos: LaudoDTO[];
   preventivasPendentes: PreventivaDTO[];
   ordensPrioritarias: OrdemServicoDTO[];
   ultimosChamados: ChamadoDTO[];
+  estoqueCritico: DashboardEstoqueItem[];
 }
 
 export default function DashboardPage() {
@@ -70,8 +84,8 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-9 w-72 rounded-lg bg-subtle" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-28 rounded-xl bg-subtle" />
           ))}
         </div>
@@ -84,6 +98,7 @@ export default function DashboardPage() {
   }
 
   const { kpis } = data;
+  const estoqueCritico = data.estoqueCritico || [];
   const temCritico =
     kpis.laudosVencidos > 0 || kpis.osEmergenciais > 0 || kpis.preventivasAtrasadas > 0;
 
@@ -104,6 +119,10 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <Link href="/relatorios" className="btn-secondary">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            Relatório de Assembleia
+          </Link>
           <Link href="/abrir-chamado" target="_blank" rel="noreferrer" className="btn-secondary">
             <QrCode className="h-4 w-4" aria-hidden="true" />
             Portal QR Code
@@ -132,7 +151,10 @@ export default function DashboardPage() {
                   ? `${kpis.preventivasAtrasadas} preventiva(s) NBR atrasada(s). `
                   : ""}
                 {kpis.osEmergenciais > 0
-                  ? `${kpis.osEmergenciais} OS emergencial(is) aberta(s).`
+                  ? `${kpis.osEmergenciais} OS emergencial(is) aberta(s). `
+                  : ""}
+                {kpis.itensEstoqueBaixo > 0
+                  ? `${kpis.itensEstoqueBaixo} item(ns) do almoxarifado em reposição.`
                   : ""}
               </p>
             </div>
@@ -148,7 +170,7 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Métricas objetivas */}
-      <section aria-label="Resumo de indicadores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Resumo de indicadores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Link href="/chamados" className="fkman-surface group p-5 transition-colors hover:border-line-strong">
           <div className="flex items-center justify-between text-ink-secondary">
             <span className="text-sm font-medium">Chamados pendentes</span>
@@ -200,7 +222,58 @@ export default function DashboardPage() {
             {kpis.preventivasAtrasadas} atrasada(s) · {kpis.preventivasProximas} nos próx. 7 dias
           </p>
         </Link>
+
+        <Link href="/estoque" className="fkman-surface group p-5 transition-colors hover:border-line-strong">
+          <div className="flex items-center justify-between text-ink-secondary">
+            <span className="text-sm font-medium">Almoxarifado</span>
+            <Package className="h-4 w-4 text-warn" aria-hidden="true" />
+          </div>
+          <p className="mt-3 font-display text-3xl font-bold tabular-nums text-ink">
+            {kpis.itensEstoqueBaixo}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted group-hover:text-brand">
+            {kpis.itensEstoqueBaixo > 0
+              ? "Item(ns) abaixo do mínimo"
+              : "Estoque regularizado"}
+          </p>
+        </Link>
       </section>
+
+      {estoqueCritico.length > 0 ? (
+        <section className="fkman-surface flex flex-col">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <div className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-warn" aria-hidden="true" />
+              <h2 className="font-display text-base font-semibold text-ink">
+                Materiais em alerta de reposição
+              </h2>
+            </div>
+            <Link href="/estoque" className="text-xs font-semibold text-brand hover:underline">
+              Abrir almoxarifado
+            </Link>
+          </div>
+          <div className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 sm:gap-px sm:bg-line lg:grid-cols-3">
+            {estoqueCritico.map((item) => (
+              <Link
+                key={item.id}
+                href="/estoque"
+                className="flex items-center justify-between gap-3 bg-surface px-5 py-3 transition-colors hover:bg-subtle/50"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{item.nome}</p>
+                  <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                    <span className="font-mono">{item.codigo}</span> · Saldo: {item.quantidadeAtual}{" "}
+                    {item.unidadeMedida} (mín. {item.estoqueMinimo})
+                  </p>
+                </div>
+                <StatusBadge tone={item.statusEstoque === "ZERADO" ? "danger" : "warning"}>
+                  {item.statusEstoque === "ZERADO" ? "Zerado" : "Baixo"}
+                </StatusBadge>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Laudos críticos */}

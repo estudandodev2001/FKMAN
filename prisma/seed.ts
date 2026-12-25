@@ -647,6 +647,84 @@ async function main() {
     }
   }
 
+  // 8. Almoxarifado Predial (8 itens: 1 ZERADO, 2 BAIXO, 5 NORMAL)
+  const itensSeed = [
+    { codigo: "EST-001", nome: "Lâmpada LED Tubular T8 18W 6500K", categoria: "ELETRICA_GERADOR" as const, unidadeMedida: "un", quantidadeAtual: 24, estoqueMinimo: 10, custoUnitario: 22.9, localizacao: "Armário A1", fornecedorNome: "Elétrica Paulistana" },
+    { codigo: "EST-002", nome: "Luminária de Emergência 30 LEDs", categoria: "INCENDIO_AVCB" as const, unidadeMedida: "un", quantidadeAtual: 0, estoqueMinimo: 4, custoUnitario: 46.5, localizacao: "Armário A2", fornecedorNome: "ChamaSeg Engenharia" },
+    { codigo: "EST-003", nome: "Selo Mecânico para Bomba ME-2230", categoria: "HIDRAULICA_BOMBAS" as const, unidadeMedida: "un", quantidadeAtual: 1, estoqueMinimo: 2, custoUnitario: 185.0, localizacao: "Gaveta B1", fornecedorNome: "HidroPredial Ltda" },
+    { codigo: "EST-004", nome: "Cloro Granulado Estabilizado (Balde 10 kg)", categoria: "PISCINA_LAZER" as const, unidadeMedida: "balde", quantidadeAtual: 1, estoqueMinimo: 2, custoUnitario: 215.0, localizacao: "Casa de Filtros", fornecedorNome: "ÁguaCristal Piscinas" },
+    { codigo: "EST-005", nome: "Anel O-Ring Vedação Pré-Filtro Piscina", categoria: "PISCINA_LAZER" as const, unidadeMedida: "un", quantidadeAtual: 6, estoqueMinimo: 2, custoUnitario: 28.0, localizacao: "Casa de Filtros", fornecedorNome: "ÁguaCristal Piscinas" },
+    { codigo: "EST-006", nome: "Reparo para Torneira de Pressão Deca", categoria: "HIDRAULICA_BOMBAS" as const, unidadeMedida: "un", quantidadeAtual: 8, estoqueMinimo: 3, custoUnitario: 34.5, localizacao: "Gaveta B3", fornecedorNome: "HidroPredial Ltda" },
+    { codigo: "EST-007", nome: "Fita Isolante Antichama 20m", categoria: "ELETRICA_GERADOR" as const, unidadeMedida: "rolo", quantidadeAtual: 12, estoqueMinimo: 4, custoUnitario: 9.8, localizacao: "Armário A1", fornecedorNome: "Elétrica Paulistana" },
+    { codigo: "EST-008", nome: "Filtro Descartável G4 (PMOC)", categoria: "CLIMATIZACAO_PMOC" as const, unidadeMedida: "un", quantidadeAtual: 10, estoqueMinimo: 4, custoUnitario: 62.0, localizacao: "Depósito Subsolo", fornecedorNome: "ClimaPuro PMOC" },
+  ];
+
+  const itensMap = new Map<string, string>();
+  for (const item of itensSeed) {
+    const rec = await prisma.itemEstoque.upsert({
+      where: { codigo: item.codigo },
+      update: {},
+      create: item,
+    });
+    itensMap.set(item.codigo, rec.id);
+  }
+
+  if ((await prisma.movimentacaoEstoque.count()) === 0) {
+    const os4 = await prisma.ordemServico.findUnique({ where: { numero: `OS-${ano}-0004` } });
+    await prisma.movimentacaoEstoque.createMany({
+      data: [
+        {
+          itemId: itensMap.get("EST-001")!,
+          tipo: "ENTRADA",
+          quantidade: 30,
+          saldoApos: 24,
+          custoTotal: 687.0,
+          observacao: "Reposição semestral de iluminação das garagens.",
+          responsavelId: usuarios.get("zelador@fkman.local")!,
+          responsavelNome: "Carlos Eduardo Mendes",
+        },
+        {
+          itemId: itensMap.get("EST-005")!,
+          tipo: "SAIDA_OS",
+          quantidade: 1,
+          saldoApos: 6,
+          custoTotal: 28.0,
+          observacao: "Substituição de anel de vedação na OS da piscina.",
+          ordemServicoId: os4?.id ?? null,
+          responsavelId: usuarios.get("manutencao@fkman.local")!,
+          responsavelNome: "Marcos Oliveira",
+        },
+        {
+          itemId: itensMap.get("EST-002")!,
+          tipo: "SAIDA_MANUAL",
+          quantidade: 2,
+          saldoApos: 0,
+          custoTotal: 93.0,
+          observacao: "Troca de luminárias queimadas no hall da Torre A.",
+          responsavelId: usuarios.get("zelador@fkman.local")!,
+          responsavelNome: "Carlos Eduardo Mendes",
+        },
+      ],
+    });
+  }
+
+  // 9. Configuração padrão de Notificações
+  if ((await prisma.configuracaoNotificacao.count()) === 0) {
+    await prisma.configuracaoNotificacao.create({
+      data: {
+        emailAtivo: false,
+        emailDestinatarios: "sindico@fkman.local, zelador@fkman.local",
+        whatsappAtivo: false,
+        whatsappProvedor: "WEBHOOK",
+        whatsappDestinatarios: "5511998401122",
+        notificarChamadoEmerg: true,
+        notificarLaudoVencendo: true,
+        notificarPreventivaAtras: true,
+        notificarEstoqueBaixo: true,
+      },
+    });
+  }
+
   console.log("[seed] Carga inicial concluída com sucesso.");
 }
 

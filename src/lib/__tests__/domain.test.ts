@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   calcularProximaExecucao,
+  calcularStatusEstoque,
   calcularStatusLaudo,
   calcularStatusPreventiva,
   formatarDataBR,
   formatarMoedaBRL,
   gerarCodigoSequencial,
+  parseCompetenciaMes,
   parseDataCivil,
   podeEditarCondominio,
   podeExecutarOS,
@@ -73,6 +75,41 @@ describe("domínio FKMAN", () => {
       const base = parseDataCivil("2026-12-24");
       const proxima = calcularProximaExecucao(base, 0);
       expect(formatarDataBR(proxima)).toBe("25/12/2026");
+    });
+  });
+
+  describe("calcularStatusEstoque", () => {
+    it("classifica como ZERADO quando saldo <= 0", () => {
+      expect(calcularStatusEstoque(0, 5)).toBe("ZERADO");
+      expect(calcularStatusEstoque(-2, 5)).toBe("ZERADO");
+      expect(calcularStatusEstoque("0", "3")).toBe("ZERADO");
+    });
+
+    it("classifica como BAIXO quando saldo > 0 e <= mínimo", () => {
+      expect(calcularStatusEstoque(5, 5)).toBe("BAIXO");
+      expect(calcularStatusEstoque(2.5, 4)).toBe("BAIXO");
+      expect(calcularStatusEstoque("1", "3")).toBe("BAIXO");
+    });
+
+    it("classifica como NORMAL quando saldo > mínimo", () => {
+      expect(calcularStatusEstoque(6, 5)).toBe("NORMAL");
+      expect(calcularStatusEstoque(1, 0)).toBe("NORMAL");
+    });
+  });
+
+  describe("parseCompetenciaMes", () => {
+    it("converte YYYY-MM válido para intervalo mensal em America/Sao_Paulo (UTC-3)", () => {
+      const res = parseCompetenciaMes("2026-12");
+      expect(res.mesKey).toBe("2026-12");
+      expect(res.rotulo).toBe("Dezembro/2026");
+      expect(res.inicio.toISOString()).toBe("2026-12-01T03:00:00.000Z");
+      expect(res.fimExclusivo.toISOString()).toBe("2027-01-01T03:00:00.000Z");
+    });
+
+    it("faz fallback para a competência atual em valores inválidos", () => {
+      const resInvalido = parseCompetenciaMes("2026-99");
+      expect(resInvalido.mesKey).toMatch(/^\d{4}-\d{2}$/);
+      expect(resInvalido.inicio.getTime()).toBeLessThan(resInvalido.fimExclusivo.getTime());
     });
   });
 
